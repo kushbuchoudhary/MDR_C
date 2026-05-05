@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+{% block title %}Register Patient{% endblock %}
+{% block page_title %}Register MDR Patient{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-xl-7 col-lg-9">
+    <div class="dash-card">
+      <div class="dash-card-header">
+        <span><i class="bi bi-person-plus-fill me-2 text-danger"></i>New MDR Patient Registration</span>
+      </div>
+      <div class="dash-card-body">
+        <div class="register-info-banner mb-4">
+          <i class="bi bi-shield-check-fill text-success me-2"></i>
+          <strong>Privacy Protected</strong> — Uploaded face images are processed to generate mathematical embeddings only.
+          Raw images are <u>immediately deleted</u> after processing and are never stored.
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% for cat, msg in messages %}
+            <div class="alert alert-{{ cat }} mb-3">{{ msg }}</div>
+          {% endfor %}
+        {% endwith %}
+
+        <form method="POST" enctype="multipart/form-data" action="{{ url_for('dashboard.register_patient') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"/>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label-custom">Full Name *</label>
+              <input type="text" name="name" class="form-control-custom" required placeholder="e.g. Ravi Kumar"/>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label-custom">Patient ID *</label>
+              <input type="text" name="patient_id" class="form-control-custom" required placeholder="e.g. MDR-2024-0042"/>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label-custom">Ward / Zone *</label>
+              <select name="ward" class="form-control-custom">
+                <option value="icu">ICU</option>
+                <option value="isolation">Isolation Ward</option>
+                <option value="general_ward" selected>General Ward</option>
+                <option value="corridor">Corridor</option>
+                <option value="lobby">Lobby</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label-custom">MDR Type *</label>
+              <input type="text" name="mdr_type" class="form-control-custom" required placeholder="e.g. MDR-TB, MRSA, ESBL"/>
+            </div>
+            <div class="col-12">
+              <label class="form-label-custom">Face Image (for embedding generation only) *</label>
+              <div class="file-drop-zone" id="dropZone">
+                <i class="bi bi-person-bounding-box"></i>
+                <p>Drag & drop or <u>click to browse</u></p>
+                <small class="text-muted">JPG, PNG — clear frontal face photo</small>
+                <input type="file" name="face_image" id="faceImage" accept="image/*" required class="file-input-hidden"/>
+              </div>
+              <div id="imagePreview" class="mt-2 d-none text-center">
+                <img id="previewImg" src="" alt="preview" style="max-height:120px;border-radius:8px;border:2px solid var(--accent)"/>
+              </div>
+            </div>
+          </div>
+
+          <div class="d-flex gap-3 mt-4">
+            <button type="submit" class="btn-auth" style="width:auto;padding:.7rem 2rem">
+              <i class="bi bi-person-check-fill me-2"></i>Register Patient
+            </button>
+            <a href="{{ url_for('dashboard.index') }}" class="btn-ghost">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const dropZone  = document.getElementById('dropZone');
+const fileInput = document.getElementById('faceImage');
+const preview   = document.getElementById('imagePreview');
+const previewImg= document.getElementById('previewImg');
+const form = document.querySelector('form');
+let droppedFiles = null; // Store dropped files
+
+// Handle drop zone click
+dropZone.addEventListener('click', () => {
+  fileInput.click();
+});
+
+// Handle drag over
+dropZone.addEventListener('dragover', e => { 
+  e.preventDefault(); 
+  e.stopPropagation();
+  dropZone.classList.add('dragging'); 
+});
+
+// Handle drag leave
+dropZone.addEventListener('dragleave', e => {
+  e.preventDefault();
+  e.stopPropagation();
+  dropZone.classList.remove('dragging');
+});
+
+// Handle drop - store files and show preview
+dropZone.addEventListener('drop', e => {
+  e.preventDefault();
+  e.stopPropagation();
+  dropZone.classList.remove('dragging');
+  
+  if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+    droppedFiles = e.dataTransfer.files; // Store dropped files
+    showPreview(e.dataTransfer.files[0]);
+  }
+});
+
+// Handle file input change
+fileInput.addEventListener('change', (e) => { 
+  droppedFiles = null; // Clear dropped files when using file input
+  if(fileInput.files[0]) {
+    showPreview(fileInput.files[0]);
+  }
+});
+
+// Show image preview
+function showPreview(file) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    previewImg.src = ev.target.result;
+    preview.classList.remove('d-none');
+  };
+  reader.readAsDataURL(file);
+}
+
+// Form submission with proper file handling
+if(form) {
+  form.addEventListener('submit', (e) => {
+    const hasInputFile = fileInput.files && fileInput.files.length > 0;
+    const hasDroppedFile = droppedFiles && droppedFiles.length > 0;
+    
+    // Check if we have a file (either from input or drag-drop)
+    if (!hasInputFile && !hasDroppedFile) {
+      e.preventDefault();
+      alert('Please select a face image before submitting.');
+      fileInput.focus();
+      return false;
+    }
+    
+    // If file was dropped, we need to add it to the actual input for form submission
+    if (hasDroppedFile && !hasInputFile) {
+      // Create a DataTransfer object and add the dropped files
+      const dt = new DataTransfer();
+      for (let i = 0; i < droppedFiles.length; i++) {
+        dt.items.add(droppedFiles[i]);
+      }
+      fileInput.files = dt.files; // This will work after creating a DataTransfer object
+    }
+  });
+}
+</script>
+{% endblock %}
